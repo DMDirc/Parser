@@ -4,10 +4,18 @@
 
 def parserDir = projectDir
 
+def git = { String... arguments ->
+    providers.exec {
+        workingDir = parserDir
+        commandLine(['git', "--git-dir=${new File(parserDir, '.git')}", "--work-tree=${parserDir}"] + arguments.toList())
+        ignoreExitValue = true
+    }.standardOutput.asText.get().trim()
+}
+
 // Each module is versioned separately, using the last commit that changed it, so that a module
 // only gets a new version when it has changed. e.g. 0.8-366-g2bb768a-SNAPSHOT
 // If we're exactly on a tag then it's a release, and every module uses the tag as its version.
-def gitVersion(File moduleDir) {
+def gitVersion = { File moduleDir ->
     def release = git('describe', '--tags', '--exact-match')
     if (release) {
         return release
@@ -16,14 +24,6 @@ def gitVersion(File moduleDir) {
     def commit = git('log', '-1', '--format=%H', '--', moduleDir.name)
     def describe = commit ? git('describe', '--tags', commit) : ''
     return "${describe ?: 'Unknown'}-SNAPSHOT".toString()
-}
-
-def git(String... arguments) {
-    return providers.exec {
-        workingDir = projectDir
-        commandLine(['git', "--git-dir=${file('.git').absolutePath}", "--work-tree=${projectDir}"] + arguments.toList())
-        ignoreExitValue = true
-    }.standardOutput.asText.get().trim()
 }
 
 // Used by the other modules to depend on common, whatever it's called in the current build.
