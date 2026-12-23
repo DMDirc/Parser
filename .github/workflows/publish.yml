@@ -1,0 +1,52 @@
+name: Publish to maven repo
+
+# Pushes to master publish a snapshot, tags publish a release.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    tags:
+      - '*'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  publish:
+    name: Publish
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      # The full history and tags are needed to work out the version.
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          cache-provider: basic
+
+      - name: Publish
+        env:
+          REPOSILITE_USER: ${{ secrets.REPOSILITE_USER }}
+          REPOSILITE_TOKEN: ${{ secrets.REPOSILITE_TOKEN }}
+        run: |
+          # If master and a tag are pushed together, leave the release to the tag's build.
+          if [ "$GITHUB_REF_TYPE" = branch ] && git describe --tags --exact-match 2>/dev/null; then
+            echo "This commit is tagged, not publishing a snapshot."
+            exit 0
+          fi
+          ./gradlew publish
