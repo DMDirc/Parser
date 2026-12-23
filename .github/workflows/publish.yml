@@ -1,6 +1,7 @@
 name: Publish to maven repo
 
-# Pushes to master publish a snapshot, tags publish a release.
+# Pushes to master publish a snapshot, tags publish a release. Pushes that can't affect the jars
+# are skipped (the paths don't apply to tags).
 on:
   workflow_dispatch:
   push:
@@ -8,6 +9,13 @@ on:
       - master
     tags:
       - '*'
+    paths:
+      - 'common/**'
+      - 'irc/**'
+      - 'xmpp/**'
+      - 'gradle/**'
+      - 'build.gradle'
+      - 'settings.gradle'
 
 permissions:
   contents: read
