@@ -1,0 +1,69 @@
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+
+            // The project name depends on the build we're part of, the artifact name shouldn't.
+            artifactId = "parser-${projectDir.name}"
+
+            pom {
+                name = "${project.group}:parser-${projectDir.name}"
+                description = projectDir.name == 'common'
+                        ? 'Framework for building parsers for connecting to chat networks'
+                        : "${projectDir.name.toUpperCase()} library"
+                url = 'https://www.dmdirc.com/'
+                inceptionYear = '2006'
+
+                scm {
+                    url = 'https://github.com/DMDirc/Parser'
+                    connection = 'scm:git:https://github.com/DMDirc/Parser.git'
+                    developerConnection = 'scm:git:ssh://git@github.com/DMDirc/Parser.git'
+                }
+
+                licenses {
+                    license {
+                        name = 'MIT License'
+                        url = 'https://www.opensource.org/licenses/mit-license.php'
+                        distribution = 'repo'
+                    }
+                }
+
+                issueManagement {
+                    system = 'GitHub Issues'
+                    url = 'https://github.com/DMDirc/Parser/issues'
+                }
+
+                developers {
+                    developer {
+                        name = 'Chris Smith'
+                        email = 'chris@dmdirc.com'
+                    }
+                    developer {
+                        name = 'Greg Holmes'
+                        email = 'greg@dmdirc.com'
+                    }
+                    developer {
+                        name = 'Shane McCormack'
+                        email = 'shane@dmdirc.com'
+                    }
+                }
+            }
+        }
+    }
+
+    repositories {
+        maven {
+            name = 'Reposilite'
+            url = project.version.endsWith('-SNAPSHOT')
+                    ? 'https://artifactory.dmdirc.com/snapshots'
+                    : 'https://artifactory.dmdirc.com/releases'
+            credentials {
+                username = project.findProperty('reposiliteUser') ?: System.getenv('REPOSILITE_USER')
+                password = project.findProperty('reposiliteToken') ?: System.getenv('REPOSILITE_TOKEN')
+            }
+            authentication {
+                basic(BasicAuthentication)
+            }
+        }
+    }
+}

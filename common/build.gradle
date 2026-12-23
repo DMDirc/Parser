@@ -1,0 +1,11 @@
+dependencies {
+    api 'com.google.code.findbugs:jsr305:3.0.2'
+    api 'net.engio:mbassador:1.3.2'
+
+    implementation 'com.google.guava:guava:33.8.0-jre'
+
+    // Needed by mbassador to evaluate conditions on @Handler annotations.
+    runtimeOnly 'de.odysseus.juel:juel-api:2.2.7'
+    runtimeOnly 'de.odysseus.juel:juel-impl:2.2.7'
+    runtimeOnly 'de.odysseus.juel:juel-spi:2.2.7'
+}

@@ -1,19 +1,32 @@
 sourceSets {
-    integTest
+    integTest {
+        compileClasspath += sourceSets.main.output + sourceSets.test.output
+        runtimeClasspath += sourceSets.main.output + sourceSets.test.output
+    }
 }
 
-task integTest(type: Test) {
-    testClassesDir = sourceSets.integTest.output.classesDir
+configurations {
+    integTestImplementation.extendsFrom testImplementation
+    integTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+// These need docker and an IRCd image, so aren't run as part of check.
+tasks.register('integTest', Test) {
+    group = 'verification'
+    description = 'Runs the integration tests. Requires docker.'
+    testClassesDirs = sourceSets.integTest.output.classesDirs
     classpath = sourceSets.integTest.runtimeClasspath
 }
 
-check.dependsOn integTest
-
 dependencies {
-    compile find("common")
-    integTestCompile sourceSets.main.output
-    integTestCompile configurations.testCompile
-    integTestCompile sourceSets.test.output
-    integTestCompile group: 'com.github.docker-java', name: 'docker-java', version: '3.0.0'
-    integTestRuntime configurations.testRuntime
+    api project(parent.ext.commonProject.path)
+
+    implementation 'com.google.guava:guava:33.8.0-jre'
+    implementation 'com.squareup.dagger:dagger:1.2.5'
+    annotationProcessor 'com.squareup.dagger:dagger-compiler:1.2.5'
+
+    compileOnly 'com.google.auto.value:auto-value-annotations:1.11.1'
+    annotationProcessor 'com.google.auto.value:auto-value:1.11.1'
+
+    integTestImplementation 'com.github.docker-java:docker-java:3.7.1'
 }

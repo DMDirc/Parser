@@ -1,179 +1,69 @@
+// This build can be used on its own, or included as a subproject of another build (e.g. as a
+// submodule of DFBnc), so must not assume that it is the root project or that the modules have
+// any particular path or name.
+
+def parserDir = projectDir
+def parserVersion = gitVersion()
+
+// Snapshot builds are anything that isn't exactly on a tag, e.g. 0.8-370-g25eb96a-SNAPSHOT
+def gitVersion() {
+    def describe = providers.exec {
+        commandLine 'git', "--git-dir=${file('.git').absolutePath}", 'describe', '--tags'
+        ignoreExitValue = true
+    }.standardOutput.asText.get().trim()
+
+    if (describe.isEmpty()) {
+        return 'Unknown-SNAPSHOT'
+    }
+    return describe.matches(/(?i).*-[0-9]+-g[0-9a-f]+$/) ? "${describe}-SNAPSHOT".toString() : describe
+}
+
+group = 'com.dmdirc'
+version = parserVersion
+
+// Used by the other modules to depend on common, whatever it's called in the current build.
+ext.commonProject = subprojects.find { it.projectDir == file('common') }
+
 subprojects {
     group = 'com.dmdirc'
+    version = parserVersion
 
-    apply plugin: 'com.dmdirc.git-version'
+    apply plugin: 'java-library'
+    apply plugin: 'jacoco'
     apply plugin: 'maven-publish'
-    apply plugin: 'java'
-    apply plugin: 'idea'
 
-    apply from: '../gradle/coverage.gradle'
-
-    idea {
-        module {
-            sourceDirs += file('src/main/generated')
-            testSourceDirs += file('src/test/generated_tests')
-            generatedSourceDirs = [file('src/main/generated'), file('src/test/generated_tests')]
-        }
+    java {
+        withSourcesJar()
+        withJavadocJar()
     }
 
-    publishing {
-        publications {
-            mavenJava(MavenPublication) {
-                artifact jar
-
-                pom.withXml {
-                    def root = asNode()
-                    root.appendNode('inceptionYear', '2006')
-                    root.appendNode('url', 'http://www.dmdirc.com/')
-                    root.appendNode('name', "${group}:${artifactId}")
-                    root.appendNode('description', project.name == 'common'
-                            ? 'Framework for building parsers for connecting to chat networks '
-                            : 'IRC library')
-
-                    def scm = root.appendNode('scm')
-                    scm.appendNode('url', 'https://github.com/DMDirc/parser')
-                    scm.appendNode('connection', 'scm:https://github.com/DMDirc/Parser.git')
-                    scm.appendNode('developerConnection', 'scm:ssh://git@github.com:DMDirc/Parser.git')
-
-                    def license = root.appendNode('licenses').appendNode('license')
-                    license.appendNode('name', 'MIT License')
-                    license.appendNode('url', 'http://www.opensource.org/licenses/mit-license.php')
-                    license.appendNode('distribution', 'repo')
-
-                    def issues = root.appendNode('issueManagement')
-                    issues.appendNode('system', 'GitHub Issues')
-                    issues.appendNode('url', 'https://github.com/DMDirc/Parser/issues')
-
-                    def developers = root.appendNode('developers')
-                    def chris = developers.appendNode('developer')
-                    chris.appendNode('name', 'Chris Smith')
-                    chris.appendNode('email', 'chris@dmdirc.com')
-
-                    def greg = developers.appendNode('developer')
-                    greg.appendNode('name', 'Greg Holmes')
-                    greg.appendNode('email', 'greg@dmdirc.com')
-
-                    def shane = developers.appendNode('developer')
-                    shane.appendNode('name', 'Shane McCormack')
-                    shane.appendNode('email', 'shane@dmdirc.com')
-
-                    def dependenciesNode = asNode().appendNode('dependencies')
-
-                    configurations.compile.allDependencies.each {
-                        def dependencyNode = dependenciesNode.appendNode('dependency')
-                        dependencyNode.appendNode('groupId', it.group)
-                        dependencyNode.appendNode('artifactId', it.name)
-                        dependencyNode.appendNode('version', it.version)
-                    }
-
-                    configurations.testCompile.allDependencies.each {
-                        def dependencyNode = dependenciesNode.appendNode('dependency')
-                        dependencyNode.appendNode('groupId', it.group)
-                        dependencyNode.appendNode('artifactId', it.name)
-                        dependencyNode.appendNode('version', it.version)
-                        dependencyNode.appendNode('scope', 'test')
-                    }
-                }
-            }
-        }
-        repositories {
-            maven {
-                name = "GitHubPackages"
-                url = uri("https://maven.pkg.github.com/dmdirc/parser")
-                credentials {
-                    username = project.findProperty("gpr.user") ?: System.getenv("USERNAME")
-                    password = project.findProperty("gpr.key") ?: System.getenv("PASSWORD")
-                }
-            }
-            maven {
-                name = "Reposilite"
-                if (project.version.endsWith('-SNAPSHOT')) {
-                    url = uri("https://artifactory.dmdirc.com/snapshots")
-                } else {
-                    url = uri("https://artifactory.dmdirc.com/releases")
-                }
-                credentials {
-                    username = project.findProperty("reposiliteUser") ?: System.getenv('REPOSILITE_USER')
-                    password = project.findProperty("reposiliteToken") ?:  System.getenv('REPOSILITE_TOKEN')
-                }
-                authentication {
-                    basic(BasicAuthentication)
-                }
-            }
-        }
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
     }
 
-    sourceCompatibility = 1.8
-    targetCompatibility = 1.8
-
-    repositories.mavenCentral()
-
-    dependencies {
-        compile group: 'com.google.code.findbugs', name: 'jsr305', version: '3.0.1'
-        compile group: 'com.squareup.dagger', name: 'dagger-compiler', version: '1.2.5'
-        compile group: 'com.google.auto.value', name: 'auto-value', version: '1.6'
-        compile group: 'com.google.auto.value', name: 'auto-value-annotations', version: '1.6'
-
-        compile group: 'org.slf4j', name: 'slf4j-api', version:'1.7.21'
-        compile group: 'com.squareup.dagger', name: 'dagger', version: '1.2.5'
-        compile group: 'com.google.guava', name:'guava', version: '19.0'
-
-        compile group: 'net.engio', name: 'mbassador', version: '1.3.0'
-        compile group: 'de.odysseus.juel', name: 'juel-api', version: '2.2.7'
-        compile group: 'de.odysseus.juel', name: 'juel-impl', version: '2.2.7'
-        compile group: 'de.odysseus.juel', name: 'juel-spi', version: '2.2.7'
-
-        testCompile group: 'junit', name: 'junit', version: '4.12'
-        testCompile group: 'org.mockito', name: 'mockito-core', version: '2.2.7'
+    tasks.named('compileJava') {
+        // Gradle itself needs a newer JDK, but the library still targets Java 8.
+        options.release = 8
     }
 
-    task publishSnapshot(dependsOn: 'publishMavenJavaPublicationToReposiliteRepository') << {
+    tasks.named('javadoc') {
+        options.encoding = 'UTF-8'
+        options.addBooleanOption('Xdoclint:none', true)
     }
 
-    task javadocJar(type: Jar) {
-        classifier = 'javadoc'
-        from javadoc
+    tasks.named('jacocoTestReport') {
+        dependsOn tasks.named('test')
+        reports.xml.required = true
     }
 
-    task sourcesJar(type: Jar) {
-        classifier = 'sources'
-        from sourceSets.main.allSource
-    }
-
-    artifacts {
-        archives javadocJar, sourcesJar
-    }
-}
-
-task wrapper(type: Wrapper) {
-    gradleVersion = '3.1'
-}
-
-def find(name) {
-    if (allprojects.find { it.name == name }) {
-        project(name)
-    } else if (allprojects.find { it.name == 'parser-' + name }) {
-        project('parser-' + name)
-    } else if (allprojects.find { it.name == 'parser:' + name }) {
-        project('parser:' + name)
-    } else if (allprojects.find { it.name == 'modules:parser:' + name }) {
-        project('modules:parser:' + name)
-    } else {
-        println "Couldn't find project $name"
-    }
-}
-
-buildscript {
     repositories {
         mavenCentral()
-        jcenter()
     }
 
     dependencies {
-        classpath group: 'com.dmdirc', name: 'git-version', version: '1.0'
-        classpath group: 'org.kt3k.gradle.plugin', name: 'coveralls-gradle-plugin', version: '2.6.3'
+        testImplementation 'junit:junit:4.13.2'
+        testImplementation 'org.mockito:mockito-core:5.25.0'
     }
+
+    apply from: "${parserDir}/gradle/publishing.gradle"
 }
-
-apply from: 'gradle/coveralls.gradle'
-

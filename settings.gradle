@@ -1,3 +1,5 @@
+rootProject.name = 'parser'
+
 include 'common'
 include 'irc'
 include 'xmpp'
