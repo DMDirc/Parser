@@ -22,61 +22,79 @@
 
 package com.dmdirc.parser.irc.integration.util;
 
-import com.google.common.collect.Iterables;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 
-import org.junit.Assume;
 import org.junit.rules.ExternalResource;
 
 import com.github.dockerjava.api.DockerClient;
-import com.github.dockerjava.api.model.ContainerNetwork;
 import com.github.dockerjava.core.DockerClientBuilder;
-import com.github.dockerjava.core.command.PullImageResultCallback;
 
 /**
- * Rule that launchers a container with a given image, and tears it down on completion.
+ * Rule that launches a container with a given image, and tears it down on completion.
  */
 public class DockerContainerRule extends ExternalResource {
 
+    private static final int START_TIMEOUT_MILLIS = 30_000;
+
     private final String image;
+    private final int port;
     private DockerClient client;
     private String container;
     private String ip;
 
-    public DockerContainerRule(final String image) {
+    /**
+     * Creates a new rule.
+     *
+     * @param image The image to run. Must include a tag.
+     * @param port The port that will accept connections once the container is ready.
+     */
+    public DockerContainerRule(final String image, final int port) {
         this.image = image;
+        this.port = port;
     }
 
     @Override
-    @SuppressWarnings("resource")
     protected void before() throws Throwable {
-        super.before();
-
         client = DockerClientBuilder.getInstance().build();
-        client.pullImageCmd(image).exec(new PullImageResultCallback()).awaitSuccess();
-
+        client.pullImageCmd(image).start().awaitCompletion();
         container = client.createContainerCmd(image).exec().getId();
-        client.startContainerCmd(container).exec();
 
-        final ContainerNetwork network = Iterables.getFirst(
-                client.inspectContainerCmd(container)
-                        .exec()
-                        .getNetworkSettings()
-                        .getNetworks().values(), null);
-        Assume.assumeNotNull(network);
-
-        ip = network.getIpAddress();
+        try {
+            client.startContainerCmd(container).exec();
+            ip = client.inspectContainerCmd(container).exec().getNetworkSettings()
+                    .getNetworks().values().iterator().next().getIpAddress();
+            waitForPort();
+        } catch (Throwable ex) {
+            // JUnit doesn't call after() if before() fails.
+            after();
+            throw ex;
+        }
     }
 
     @Override
     protected void after() {
-        super.after();
-
-        client.stopContainerCmd(container).exec();
-        client.removeContainerCmd(container).withForce(true).exec();
+        client.removeContainerCmd(container).withForce(true).withRemoveVolumes(true).exec();
     }
 
     public String getContainerIpAddress() {
         return ip;
+    }
+
+    private void waitForPort() throws IOException, InterruptedException {
+        final long deadline = System.currentTimeMillis() + START_TIMEOUT_MILLIS;
+        while (true) {
+            try (Socket socket = new Socket()) {
+                socket.connect(new InetSocketAddress(ip, port), 1000);
+                return;
+            } catch (IOException ex) {
+                if (System.currentTimeMillis() > deadline) {
+                    throw new IOException("Container didn't start listening on " + port, ex);
+                }
+                Thread.sleep(250);
+            }
+        }
     }
 
 }

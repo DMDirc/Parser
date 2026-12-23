@@ -5,6 +5,8 @@
 
 `./gradlew build` builds and tests everything. This needs JDK 17 or newer, but the resulting jars target Java 8.
 
+`./gradlew integTest` runs the integration tests, which connect to an IRCd running in docker.
+
 The build can also be included in another Gradle build as a submodule:
 
 ```groovy

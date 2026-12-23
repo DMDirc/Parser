@@ -30,9 +30,8 @@ jobs:
         with:
           cache-provider: basic
 
-      # The integration tests need an IRCd so aren't run, but should at least compile.
       - name: Build and test
-        run: ./gradlew build jacocoTestReport integTestClasses
+        run: ./gradlew build jacocoTestReport integTest
 
       - name: Upload reports
         if: always()

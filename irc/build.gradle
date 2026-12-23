@@ -10,7 +10,7 @@ configurations {
     integTestRuntimeOnly.extendsFrom testRuntimeOnly
 }
 
-// These need docker and an IRCd image, so aren't run as part of check.
+// These need docker, so aren't run as part of check.
 tasks.register('integTest', Test) {
     group = 'verification'
     description = 'Runs the integration tests. Requires docker.'
