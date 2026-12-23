@@ -16,4 +16,5 @@ include ':parser:common', ':parser:irc'
 ## Publishing
 
 GitHub Actions publishes to https://artifactory.dmdirc.com/. Pushes to master go to `snapshots`, tags go to `releases`.
-All modules share one version, from `git describe --tags`. This needs the `REPOSILITE_USER` and `REPOSILITE_TOKEN` secrets.
+Snapshots of each module are versioned using the last commit that changed that module, and releases use the tag for
+every module. This needs the `REPOSILITE_USER` and `REPOSILITE_TOKEN` secrets.
